@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The
 format is based on [Keep a Changelog], and this project aims to follow
 [Semantic Versioning].
 
+## [0.32, 0,33] - 2026-12-28
+
+- `TransferState` made public again
+
 ## [0.31] - 2026-11-21
 
 - reverted making `TransferState` public
