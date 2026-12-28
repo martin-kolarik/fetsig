@@ -1,14 +1,13 @@
 use std::time::Duration;
 
 use artwrap::TimeoutFutureExt;
-use base64::{Engine, engine::general_purpose};
 use js_sys::{JsString, Uint8Array};
 use smol_str::{SmolStr, ToSmolStr, format_smolstr};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{AbortController, AbortSignal, Response, ResponseType};
 
-use crate::{HEADER_SIGNATURE, MacVerify, MediaType, StatusCode, uformat_smolstr};
+use crate::{HEADER_SIGNATURE, MacVerify, MediaType, StatusCode, base64, uformat_smolstr};
 
 #[cfg(feature = "json")]
 use crate::JSONDeserialize;
@@ -260,9 +259,12 @@ pub fn decode_content(
 
     data.map(|data| {
         if mode == DecodeMode::Base64 {
-            general_purpose::STANDARD_NO_PAD
-                .decode(data)
-                .map_err(|error| (StatusCode::DecodeFailed, format_smolstr!("{error}")))
+            base64::decode_vec(data).map_err(|_| {
+                (
+                    StatusCode::DecodeFailed,
+                    format_smolstr!("Decode (base64) failed."),
+                )
+            })
         } else {
             Ok(data)
         }

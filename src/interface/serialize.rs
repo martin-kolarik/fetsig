@@ -45,12 +45,11 @@ pub use postcard::*;
 mod postcard {
     use std::io::Write;
 
-    use base64::{Engine, engine::general_purpose};
     use postcard::{ser_flavors::Flavor, serialize_with_flavor};
     use serde::{Serialize, de::DeserializeOwned};
     use smol_str::SmolStr;
 
-    use crate::uformat_smolstr;
+    use crate::{base64, uformat_smolstr};
 
     struct PostcardWriteStorage<'a, W> {
         writer: &'a mut W,
@@ -95,8 +94,10 @@ mod postcard {
         }
 
         fn to_postcard_base64(&self) -> Result<SmolStr, SmolStr> {
-            self.to_postcard()
-                .map(|payload| general_purpose::STANDARD.encode(payload).into())
+            self.to_postcard().and_then(|postcard| {
+                base64::encode_smolstr(postcard)
+                    .map_err(|_| "Serialization (base64 of postcard) failed.".into())
+            })
         }
     }
 
@@ -111,14 +112,8 @@ mod postcard {
         }
 
         fn try_from_postcard_base64(base64: impl AsRef<[u8]>) -> Result<Self, SmolStr> {
-            general_purpose::STANDARD
-                .decode(base64)
-                .map_err(|e| {
-                    uformat_smolstr!(
-                        "Deserialization (base64 of postcard) failed: {}",
-                        e.to_string()
-                    )
-                })
+            base64::decode_vec(base64)
+                .map_err(|_| "Deserialization (base64 of postcard) failed.".into())
                 .and_then(|postcard| Self::try_from_postcard(&postcard))
         }
     }

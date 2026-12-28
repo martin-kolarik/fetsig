@@ -1,3 +1,5 @@
+mod base64;
+
 #[cfg(feature = "browser")]
 mod browser;
 #[cfg(feature = "browser")]
