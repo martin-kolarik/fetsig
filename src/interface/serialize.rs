@@ -5,7 +5,7 @@ mod json {
     use std::io::Write;
 
     use serde::{Serialize, de::DeserializeOwned};
-    use smol_str::SmolStr;
+    use smol_str::{SmolStr, ToSmolStr};
 
     use crate::uformat_smolstr;
 
@@ -14,8 +14,9 @@ mod json {
         Self: Serialize,
     {
         fn write_json<W: Write>(&self, writer: &mut W) -> Result<(), SmolStr> {
-            serde_json::to_writer(writer, self)
-                .map_err(|e| uformat_smolstr!("Serialization (json) failed: {}", e.to_string()))
+            serde_json::to_writer(writer, self).map_err(|e| {
+                uformat_smolstr!("Serialization (json) failed: {}", e.to_smolstr().as_str())
+            })
         }
 
         fn to_json(&self) -> Result<Vec<u8>, SmolStr> {
@@ -30,8 +31,9 @@ mod json {
         Self: DeserializeOwned,
     {
         fn try_from_json(json: &[u8]) -> Result<Self, SmolStr> {
-            serde_json::from_slice::<Self>(json)
-                .map_err(|e| uformat_smolstr!("Deserialization (json) failed: {}", e.to_string()))
+            serde_json::from_slice::<Self>(json).map_err(|e| {
+                uformat_smolstr!("Deserialization (json) failed: {}", e.to_smolstr().as_str())
+            })
         }
     }
 
@@ -47,7 +49,7 @@ mod postcard {
 
     use postcard::{ser_flavors::Flavor, serialize_with_flavor};
     use serde::{Serialize, de::DeserializeOwned};
-    use smol_str::SmolStr;
+    use smol_str::{SmolStr, ToSmolStr};
 
     use crate::{base64, uformat_smolstr};
 
@@ -83,8 +85,12 @@ mod postcard {
     {
         fn write_postcard<W: Write>(&self, writer: &mut W) -> Result<(), SmolStr> {
             let storage = PostcardWriteStorage { writer };
-            serialize_with_flavor(self, storage)
-                .map_err(|e| uformat_smolstr!("Serialization (postcard) failed: {}", e.to_string()))
+            serialize_with_flavor(self, storage).map_err(|e| {
+                uformat_smolstr!(
+                    "Serialization (postcard) failed: {}",
+                    e.to_smolstr().as_str()
+                )
+            })
         }
 
         fn to_postcard(&self) -> Result<Vec<u8>, SmolStr> {
@@ -95,7 +101,7 @@ mod postcard {
 
         fn to_postcard_base64(&self) -> Result<SmolStr, SmolStr> {
             self.to_postcard().and_then(|postcard| {
-                base64::encode_smolstr(postcard)
+                base64::encode_smolstr(&postcard)
                     .map_err(|_| "Serialization (base64 of postcard) failed.".into())
             })
         }
@@ -107,15 +113,33 @@ mod postcard {
     {
         fn try_from_postcard(postcard: &[u8]) -> Result<Self, SmolStr> {
             postcard::from_bytes::<Self>(postcard).map_err(|e| {
-                uformat_smolstr!("Deserialization (postcard) failed: {}", e.to_string())
+                uformat_smolstr!(
+                    "Deserialization (postcard) failed: {}",
+                    e.to_smolstr().as_str()
+                )
             })
         }
 
+        #[inline]
         fn try_from_postcard_base64(base64: impl AsRef<[u8]>) -> Result<Self, SmolStr> {
-            base64::decode_vec(base64)
-                .map_err(|_| "Deserialization (base64 of postcard) failed.".into())
-                .and_then(|postcard| Self::try_from_postcard(&postcard))
+            let base64 = base64.as_ref();
+            try_from_postcard_base64(base64)
         }
+    }
+
+    fn try_from_postcard_base64<T>(base64: &[u8]) -> Result<T, SmolStr>
+    where
+        T: DeserializeOwned,
+    {
+        let len = base64.len();
+        let output = if len < 2049 {
+            &mut [0u8; 2048]
+        } else {
+            &mut vec![0u8; len][..]
+        };
+        base64::decode(base64, output)
+            .map_err(|_| "Deserialization (base64 of postcard) failed.".into())
+            .and_then(|postcard| T::try_from_postcard(&postcard))
     }
 
     impl<E> PostcardSerialize for E where E: Serialize {}

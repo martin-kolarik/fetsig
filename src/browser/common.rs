@@ -259,7 +259,7 @@ pub fn decode_content(
 
     data.map(|data| {
         if mode == DecodeMode::Base64 {
-            base64::decode_vec(data).map_err(|_| {
+            base64::decode_vec(&data).map_err(|_| {
                 (
                     StatusCode::DecodeFailed,
                     format_smolstr!("Decode (base64) failed."),

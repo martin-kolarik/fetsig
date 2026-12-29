@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The
 format is based on [Keep a Changelog], and this project aims to follow
 [Semantic Versioning].
 
+## [0.34] - 2026-12-29
+
+- fix of not decoding base64 content, clean up
+
 ## [0.32, 0,33] - 2026-12-28
 
 - `TransferState` made public again

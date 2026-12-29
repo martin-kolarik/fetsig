@@ -3,35 +3,34 @@ use smol_str::SmolStr;
 
 pub struct EncodeError;
 
-pub fn encode_smolstr(input: impl AsRef<[u8]>) -> Result<SmolStr, EncodeError> {
-    let input = input.as_ref();
+pub fn encode_smolstr(input: &[u8]) -> Result<SmolStr, EncodeError> {
     let len = Base64::encoded_len(input);
-
-    if len < 2049 {
-        let mut output = [0u8; 2048];
-        encode_inner(input, &mut output).map(SmolStr::new)
-    } else {
-        let mut output = vec![0u8; len];
-        encode_inner(input, &mut output).map(SmolStr::new)
+    match len {
+        0 if input.len() == 0 => Ok(SmolStr::default()),
+        0 => Err(EncodeError),
+        len => {
+            let output = if len < 2049 {
+                &mut [0u8; 2048]
+            } else {
+                &mut vec![0u8; len][..]
+            };
+            Base64::encode(input, output)
+                .map(SmolStr::from)
+                .map_err(|_| EncodeError)
+        }
     }
-}
-
-#[inline]
-fn encode_inner<'a>(input: &[u8], output: &'a mut [u8]) -> Result<&'a str, EncodeError> {
-    Base64::encode(input, output).map_err(|_| EncodeError)
 }
 
 pub struct DecodeError;
 
-pub fn decode_vec(input: impl AsRef<[u8]>) -> Result<Vec<u8>, DecodeError> {
-    let input = input.as_ref();
-    let mut output = Vec::with_capacity(input.len());
-    let len = decode_inner(input, &mut output[..])?.len();
-    output.truncate(len);
-    Ok(output)
+#[inline]
+pub fn decode<'a>(input: &[u8], output: &'a mut [u8]) -> Result<&'a [u8], DecodeError> {
+    Base64::decode(input, output).map_err(|_| DecodeError)
 }
 
-#[inline]
-fn decode_inner<'a>(input: &[u8], output: &'a mut [u8]) -> Result<&'a [u8], DecodeError> {
-    Base64::decode(input, output).map_err(|_| DecodeError)
+pub fn decode_vec(input: &[u8]) -> Result<Vec<u8>, DecodeError> {
+    let mut output = vec![0u8; input.len() * 3 / 4 + 4];
+    let len = decode(input, &mut output[..])?.len();
+    output.truncate(len);
+    Ok(output)
 }
