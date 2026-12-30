@@ -1,10 +1,10 @@
-use base64ct::{Base64, Encoding};
+use base64ct::{Base64Unpadded, Encoding};
 use smol_str::SmolStr;
 
 pub struct EncodeError;
 
 pub fn encode_smolstr(input: &[u8]) -> Result<SmolStr, EncodeError> {
-    let len = Base64::encoded_len(input);
+    let len = Base64Unpadded::encoded_len(input);
     match len {
         0 if input.len() == 0 => Ok(SmolStr::default()),
         0 => Err(EncodeError),
@@ -14,7 +14,7 @@ pub fn encode_smolstr(input: &[u8]) -> Result<SmolStr, EncodeError> {
             } else {
                 &mut vec![0u8; len][..]
             };
-            Base64::encode(input, output)
+            Base64Unpadded::encode(input, output)
                 .map(SmolStr::from)
                 .map_err(|_| EncodeError)
         }
@@ -25,7 +25,7 @@ pub struct DecodeError;
 
 #[inline]
 pub fn decode<'a>(input: &[u8], output: &'a mut [u8]) -> Result<&'a [u8], DecodeError> {
-    Base64::decode(input, output).map_err(|_| DecodeError)
+    Base64Unpadded::decode(input, output).map_err(|_| DecodeError)
 }
 
 pub fn decode_vec(input: &[u8]) -> Result<Vec<u8>, DecodeError> {
